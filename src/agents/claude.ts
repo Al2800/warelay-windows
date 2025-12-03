@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   CLAUDE_BIN,
   CLAUDE_IDENTITY_PREFIX,
+  getClaudeIdentityPrefix,
   type ClaudeJsonParseResult,
   parseClaudeJson,
   summarizeClaudeMetadata,
@@ -58,7 +59,7 @@ export const claudeSpec: AgentSpec = {
     const shouldPrependIdentity = !(ctx.sendSystemOnce && ctx.systemSent);
     const bodyWithIdentity =
       shouldPrependIdentity && body
-        ? [ctx.identityPrefix ?? CLAUDE_IDENTITY_PREFIX, body]
+        ? [ctx.identityPrefix ?? getClaudeIdentityPrefix(), body]
             .filter(Boolean)
             .join("\n\n")
         : body;

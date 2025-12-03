@@ -1,7 +1,8 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import readline from "node:readline";
 
-import { piSpec } from "../agents/pi.js";
+
+import { getKillSignal } from "../utils/platform.js";
 
 type TauRpcOptions = {
   argv: string[];
@@ -115,7 +116,7 @@ class TauRpcClient {
       const timer = setTimeout(() => {
         this.pending = undefined;
         reject(new Error(`tau rpc timed out after ${capMs}ms`));
-        child.kill("SIGKILL");
+        child.kill(getKillSignal('SIGKILL'));
       }, capMs);
       this.pending = { resolve, reject, timer, onEvent };
     });
@@ -125,7 +126,7 @@ class TauRpcClient {
     this.rl?.close();
     this.rl = null;
     if (this.child && !this.child.killed) {
-      this.child.kill("SIGKILL");
+      this.child.kill(getKillSignal('SIGKILL'));
     }
     this.child = null;
     this.buffer = [];

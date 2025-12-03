@@ -57,7 +57,6 @@ describe("upCommand", () => {
     );
     expect(deps.ensureBinary).toHaveBeenCalledWith(
       "tailscale",
-      undefined,
       runtime,
     );
     expect(deps.ensureFunnel).toHaveBeenCalled();

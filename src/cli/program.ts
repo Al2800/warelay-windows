@@ -30,6 +30,7 @@ import {
   logWebSelfId,
   monitorTwilio,
 } from "./deps.js";
+import { isWindows } from "../utils/platform.js";
 import { spawnRelayTmux } from "./relay_tmux.js";
 
 export function buildProgram() {
@@ -592,7 +593,7 @@ Examples:
   program
     .command("relay:tmux")
     .description(
-      "Run relay --verbose inside tmux (session warelay-relay), restarting if already running, then attach",
+      "Run relay --verbose inside tmux (session warelay-relay), restarting if already running, then attach (Windows: runs directly in terminal)",
     )
     .action(async () => {
       try {
@@ -619,10 +620,19 @@ Examples:
   program
     .command("relay:tmux:attach")
     .description(
-      "Attach to the existing warelay-relay tmux session (no restart)",
+      "Attach to the existing warelay-relay tmux session (no restart) - Not available on Windows",
     )
     .action(async () => {
       try {
+        if (isWindows()) {
+          defaultRuntime.error(
+            danger(
+              "relay:tmux:attach is not available on Windows. Use warelay relay directly.",
+            ),
+          );
+          defaultRuntime.exit(1);
+          return;
+        }
         if (!process.stdout.isTTY) {
           defaultRuntime.error(
             danger(
@@ -645,7 +655,7 @@ Examples:
   program
     .command("relay:heartbeat:tmux")
     .description(
-      "Run relay --verbose with an immediate heartbeat inside tmux (session warelay-relay), then attach",
+      "Run relay --verbose with an immediate heartbeat inside tmux (session warelay-relay), then attach (Windows: runs directly in terminal)",
     )
     .action(async () => {
       try {

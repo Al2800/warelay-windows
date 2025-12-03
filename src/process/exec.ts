@@ -2,7 +2,9 @@ import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 
 import { danger, isVerbose } from "../globals.js";
+
 import { logDebug, logError } from "../logger.js";
+import { getKillSignal } from "../utils/platform.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -68,7 +70,7 @@ export async function runCommandWithTimeout(
     let stderr = "";
     let settled = false;
     const timer = setTimeout(() => {
-      child.kill("SIGKILL");
+      child.kill(getKillSignal('SIGKILL'));
     }, timeoutMs);
 
     child.stdout?.on("data", (d) => {

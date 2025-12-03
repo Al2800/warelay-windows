@@ -29,7 +29,7 @@ export async function upCommand(
     const publicUrl = `https://dry-run${opts.path}`;
     return { server: undefined, publicUrl, senderSid: undefined, waiter };
   }
-  await deps.ensureBinary("tailscale", undefined, runtime);
+  await deps.ensureBinary("tailscale", runtime);
   await retryAsync(() => deps.ensureFunnel(port, undefined, runtime), 3, 500);
   const host = await deps.getTailnetHostname();
   const publicUrl = `https://${host}${opts.path}`;

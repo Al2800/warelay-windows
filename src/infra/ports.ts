@@ -3,6 +3,7 @@ import { danger, info, isVerbose, logVerbose, warn } from "../globals.js";
 import { logDebug } from "../logger.js";
 import { runExec } from "../process/exec.js";
 import { defaultRuntime, type RuntimeEnv } from "../runtime.js";
+import { isWindows, findBinary } from "../utils/platform.js";
 
 class PortInUseError extends Error {
   port: number;
@@ -23,18 +24,35 @@ function isErrno(err: unknown): err is NodeJS.ErrnoException {
 export async function describePortOwner(
   port: number,
 ): Promise<string | undefined> {
-  // Best-effort process info for a listening port (macOS/Linux).
+  // Cross-platform process info for a listening port
   try {
-    const { stdout } = await runExec("lsof", [
-      "-i",
-      `tcp:${port}`,
-      "-sTCP:LISTEN",
-      "-nP",
-    ]);
-    const trimmed = stdout.trim();
-    if (trimmed) return trimmed;
+    if (isWindows()) {
+      // Windows: Use netstat to find the process
+      const { stdout } = await runExec("netstat", ["-ano"]);
+      const lines = stdout.split(/\r?\n/);
+      const portStr = `:${port}`;
+      const matching = lines.find(line =>
+        line.includes(portStr) && line.includes("LISTENING")
+      );
+      if (matching) return matching.trim();
+    } else {
+      // Unix: Use lsof if available
+      const lsofPath = await findBinary("lsof");
+      if (lsofPath) {
+        const { stdout } = await runExec("lsof", [
+          "-i",
+          `tcp:${port}`,
+          "-sTCP:LISTEN",
+          "-nP",
+        ]);
+        const trimmed = stdout.trim();
+        if (trimmed) return trimmed;
+      } else {
+        logVerbose("lsof not found on system");
+      }
+    }
   } catch (err) {
-    logVerbose(`lsof unavailable: ${String(err)}`);
+    logVerbose(`Port detection failed: ${String(err)}`);
   }
   return undefined;
 }

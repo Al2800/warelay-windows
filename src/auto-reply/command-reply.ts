@@ -10,7 +10,9 @@ import { getChildLogger } from "../logging.js";
 import { splitMediaFromOutput } from "../media/parse.js";
 import { enqueueCommand } from "../process/command-queue.js";
 import type { runCommandWithTimeout } from "../process/exec.js";
+
 import { runPiRpc } from "../process/tau-rpc.js";
+import { getKillSignal } from "../utils/platform.js";
 import { applyTemplate, type TemplateContext } from "./templating.js";
 import {
   formatToolAggregate,
@@ -809,7 +811,7 @@ export async function runCommandReply(
       "command auto-reply failed",
     );
     const anyErr = err as { killed?: boolean; signal?: string };
-    const timeoutHit = anyErr.killed === true || anyErr.signal === "SIGKILL";
+    const timeoutHit = anyErr.killed === true || anyErr.signal === getKillSignal('SIGKILL');
     const errorObj = err as { stdout?: string; stderr?: string };
     if (errorObj.stderr?.trim()) {
       verboseLog(`Command auto-reply stderr: ${errorObj.stderr.trim()}`);

@@ -4,6 +4,7 @@ import { danger, info, isVerbose, logVerbose, warn } from "../globals.js";
 import { runExec } from "../process/exec.js";
 import { defaultRuntime, type RuntimeEnv } from "../runtime.js";
 import { ensureBinary } from "./binaries.js";
+import { isWindows, isMacOS, getPackageManagerCommand, getPlatformName, findBinary } from "../utils/platform.js";
 
 export async function getTailnetHostname(exec: typeof runExec = runExec) {
   // Derive tailnet hostname (or IP fallback) from tailscale status JSON.
@@ -28,22 +29,34 @@ export async function ensureGoInstalled(
   prompt: typeof promptYesNo = promptYesNo,
   runtime: RuntimeEnv = defaultRuntime,
 ) {
-  // Ensure Go toolchain is present; offer Homebrew install if missing.
-  const hasGo = await exec("go", ["version"]).then(
-    () => true,
-    () => false,
-  );
+  // Ensure Go toolchain is present; offer package manager install if missing.
+  const hasGo = await findBinary("go");
   if (hasGo) return;
+
+  const pkgMgr = getPackageManagerCommand();
+  const platformName = getPlatformName();
+
+  if (!pkgMgr) {
+    runtime.error(`Go is not installed and no package manager detected for ${platformName}. Please install Go manually.`);
+    runtime.exit(1);
+  }
+
+  const installCmd = isWindows() ? `${pkgMgr} install GoLang.Go` : `${pkgMgr} install go`;
   const install = await prompt(
-    "Go is not installed. Install via Homebrew (brew install go)?",
+    `Go is not installed. Install via ${pkgMgr} (${installCmd})?`,
     true,
   );
   if (!install) {
     runtime.error("Go is required to build tailscaled from source. Aborting.");
     runtime.exit(1);
   }
-  logVerbose("Installing Go via Homebrew…");
-  await exec("brew", ["install", "go"]);
+  logVerbose(`Installing Go via ${pkgMgr}…`);
+
+  if (isWindows()) {
+    await exec("winget", ["install", "GoLang.Go"]);
+  } else {
+    await exec(pkgMgr, ["install", "go"]);
+  }
 }
 
 export async function ensureTailscaledInstalled(
@@ -51,23 +64,34 @@ export async function ensureTailscaledInstalled(
   prompt: typeof promptYesNo = promptYesNo,
   runtime: RuntimeEnv = defaultRuntime,
 ) {
-  // Ensure tailscaled binary exists; install via Homebrew tailscale if missing.
-  const hasTailscaled = await exec("tailscaled", ["--version"]).then(
-    () => true,
-    () => false,
-  );
+  // Ensure tailscaled binary exists; install via package manager if missing.
+  const hasTailscaled = await findBinary("tailscaled");
   if (hasTailscaled) return;
 
+  const pkgMgr = getPackageManagerCommand();
+  const platformName = getPlatformName();
+
+  if (!pkgMgr) {
+    runtime.error(`tailscaled is not installed and no package manager detected for ${platformName}. Please install Tailscale manually.`);
+    runtime.exit(1);
+  }
+
+  const installCmd = isWindows() ? `${pkgMgr} install tailscale.tailscale` : `${pkgMgr} install tailscale`;
   const install = await prompt(
-    "tailscaled not found. Install via Homebrew (tailscale package)?",
+    `tailscaled not found. Install via ${pkgMgr} (${installCmd})?`,
     true,
   );
   if (!install) {
     runtime.error("tailscaled is required for user-space funnel. Aborting.");
     runtime.exit(1);
   }
-  logVerbose("Installing tailscaled via Homebrew…");
-  await exec("brew", ["install", "tailscale"]);
+  logVerbose(`Installing tailscaled via ${pkgMgr}…`);
+
+  if (isWindows()) {
+    await exec("winget", ["install", "tailscale.tailscale"]);
+  } else {
+    await exec(pkgMgr, ["install", "tailscale"]);
+  }
 }
 
 export async function ensureFunnel(
@@ -93,9 +117,10 @@ export async function ensureFunnel(
           "Enable in admin console: https://login.tailscale.com/admin (see https://tailscale.com/kb/1223/funnel)",
         ),
       );
+      const platformName = getPlatformName();
       runtime.error(
         info(
-          "macOS user-space tailscaled docs: https://github.com/tailscale/tailscale/wiki/Tailscaled-on-macOS",
+          `${platformName} user-space tailscaled docs: https://github.com/tailscale/tailscale/wiki/Tailscaled-on-${platformName === 'macOS' ? 'macOS' : platformName}`,
         ),
       );
       const proceed = await prompt(
@@ -103,7 +128,11 @@ export async function ensureFunnel(
         true,
       );
       if (!proceed) runtime.exit(1);
-      await ensureBinary("brew", exec, runtime);
+
+      const pkgMgr = getPackageManagerCommand();
+      if (pkgMgr) {
+        await ensureBinary(pkgMgr, runtime);
+      }
       await ensureGoInstalled(exec, prompt, runtime);
       await ensureTailscaledInstalled(exec, prompt, runtime);
     }
